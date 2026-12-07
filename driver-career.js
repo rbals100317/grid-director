@@ -31,7 +31,11 @@ export function createDriverCareer(opts={},seed=Date.now()){
   replaced.teamId=null;const taken=new Set(s.drivers.filter(d=>d.teamId).map(d=>d.num));let num=E.clamp(Math.floor(Number(number)||7),2,99);
   if(taken.has(num)){for(let i=2;i<=99;i++)if(!taken.has(i)){num=i;break;}}
   const driver={...replaced,...ratings,id:PC_ID,name:String(name||'Rookie').trim().slice(0,30)||'Rookie',num,age:E.clamp(Math.floor(Number(age)||20),18,38),nation:String(nation||'KR').toUpperCase().replace(/[^A-Z]/g,'').slice(0,3)||'KR',teamId:t.id,contract:2027,salary:E.round(2.5+Math.max(0,E.carRating(t)-82)*.4),morale:78,form:0,fatigue:0,injury:0,points:0,wins:0,podiums:0,poles:0,starts:0,totalPoints:0,careerWins:0,careerPodiums:0};
+  // The new fictional player has no historical race credit, and begins
+  // from an unaged trait template (unlike the already-rated real drivers).
+  driver.ratingAgeStart=Math.min(driver.age,31);driver.ratingRecent={wins:0,podiums:0,wdc:0,wcc:0};
   s.drivers.push(driver);t.seats[1]=PC_ID;s.plan={[t.seats[0]]:E.defaultPlan(),PC:E.defaultPlan()};
+  E.refreshRatings(s);
   s.pc={version:1,trait:TRAITS[trait]?trait:'balanced',reputation:34,fanbase:1200,confidence:75,relationship:72,fitness:72,experience:0,cash:0,earnings:0,totalStarts:0,totalPoles:0,championships:0,lastTraining:null,trainingLog:[],offers:[],offerKey:'',signed:null,history:[],raceHistory:[],careerLog:[],radio:[],qualMode:'balanced',strategy:'M',agent:'standard',stintTarget:null};
   s.news=[];log(s,'드라이버 데뷔',driver.name+'이(가) '+t.name+'의 정식 드라이버로 데뷔합니다.','CAREER');log(s,'첫 번째 목표','다음 GP 목표 P'+targetPos(s)+' · 팀 동료와 경쟁하고 안정적인 결과를 확보하세요.','TEAM');return s;
 }
@@ -52,7 +56,7 @@ export function previewTraining(s,plan=trainingPlan(s)){
   const gains={};
   for(const k of a.stats||[]){
     const split=plan.focus==='balanced'?.53:1;
-    const raw=Math.max(.12,(d.potential-E.ovr(d))*.045)*(t.facility/80)*(1-E.clamp(d.fatigue+Math.max(0,fatigueChange)*.5,0,100)*.006)*ratio*1.35*split;
+    const raw=Math.max(.12,(d.potential-E.baseOvr(d))*.045)*(t.facility/80)*(1-E.clamp(d.fatigue+Math.max(0,fatigueChange)*.5,0,100)*.006)*ratio*1.35*split;
     gains[k]=E.round(Math.max(0,Math.min(99-d[k],raw)),2);
   }
   return {training:Math.round(ratio*100),rest:Math.round(rest*100),fatigueChange,futureFatigue,gains,experience:E.round(4*ratio,2),confidence:rest*4,fitness:rest*.6+(plan.focus==='fitness'?ratio*2.7:0)};
@@ -139,7 +143,7 @@ export function settleDriverRace(s){
   p.fanbase=Math.max(0,p.fanbase+Math.floor((points*32+(met?150:30)+(beat?80:0))*Math.max(.65,p.reputation/50)));
   const income=d.salary/24+points*.008+(x.pos===1&&!x.retired?.15:0)+p.fanbase/2e6;money(s,income);
   d.fatigue=E.clamp(d.fatigue-1-(p.fitness-70)*.035,0,100);
-  if(!x.retired&&p.experience>=12){p.experience-=12;const k=['pace','qual','cons','tyre','racecraft'][Math.floor(E.random(s)*5)];d[k]=E.clamp(d[k]+Math.max(.10,(d.potential-E.ovr(d))*.035),60,99);}
+  if(!x.retired&&p.experience>=12){p.experience-=12;const k=['pace','qual','cons','tyre','racecraft'][Math.floor(E.random(s)*5)];d[k]=E.clamp(d[k]+Math.max(.10,(d.potential-E.baseOvr(d))*.035),60,99);}
   p.raceHistory.unshift(result);if(p.raceHistory.length>400)p.raceHistory.length=400;
   log(s,'레이스 개인 평가',(x.retired?'리타이어':'P'+x.pos+' · '+points+' PTS')+' · '+(met?'팀 목표 달성':'팀 목표 미달')+' · '+(beat?'팀 동료보다 높은 순위':'팀 동료 경쟁 결과 반영')+'.','RESULT');
   if([8,16,24].includes(s.round))generateOffers(s);
