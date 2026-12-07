@@ -9,3 +9,52 @@
 @media(min-width:1450px){.race-console .race-map-viewport{min-height:365px}.race-table tbody td{height:27px}.race-console .race-driver-body{padding:16px}}
 @media(max-width:1180px){.race-columns{grid-template-columns:minmax(180px,.8fr) minmax(280px,1.3fr)}.race-driver-console{grid-column:1/-1}.race-driver-body{display:grid;grid-template-columns:1fr 1fr;gap:8px 15px}.race-driver-body #player-telemetry{grid-row:span 4}.race-driver-body .race-separator{display:none}.race-driver-body .race-section-label{margin-bottom:0}.race-console-top{grid-template-columns:1fr 1fr}.race-speed{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-end}.race-status{gap:8px}}
 @media(max-width:650px){.race-columns{grid-template-columns:1fr}.race-driver-console{grid-column:auto}.race-driver-body{display:block}.race-map-viewport{min-height:280px}.race-console-top{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.race-speed{width:100%;justify-content:space-between}.training-allocation{padding:16px}}
+
+/* Focus mode: keep strategy controls above the fold on common PC displays. */
+@media(min-width:1100px){
+ body:has(#race-console) .sidebar{width:70px;padding:13px 10px 12px;align-items:stretch}
+ body:has(#race-console) .main{margin-left:70px}
+ body:has(#race-console) .sidebar .brand{padding:4px 0 16px;justify-content:center}
+ body:has(#race-console) .sidebar .brand>div:last-child{display:none}
+ body:has(#race-console) .nav-group{margin-bottom:12px}
+ body:has(#race-console) .nav-label{display:none}
+ body:has(#race-console) .nav-item{font-size:0;justify-content:center;padding:8px 0;gap:0;min-height:36px;margin:3px 0}
+ body:has(#race-console) .nav-item .ico{font-size:18px;width:auto;line-height:1}
+ body:has(#race-console) .nav-count{display:none}
+ body:has(#race-console) .sidebar .bottom{padding:10px 0 0}
+ body:has(#race-console) .sidebar .manager{justify-content:center}
+ body:has(#race-console) .sidebar .manager>div:last-child,body:has(#race-console) .nav-foot-link{display:none}
+ body:has(#race-console) .topbar{padding:8px 19px;min-height:54px}
+ body:has(#race-console) .content{padding:12px 19px 18px;max-width:none}
+ .race-console{gap:9px}
+ .race-console-top{padding:2px 0;grid-template-columns:minmax(155px,.85fr) minmax(330px,1.55fr) auto;gap:12px}
+ .race-console-top .eyebrow{font-size:10px;margin-bottom:3px}
+ .race-console-top h1{font-size:27px}
+ .race-speed{grid-column:auto;display:flex;flex-direction:row;align-items:center;gap:8px}
+ .race-speed .btn{white-space:nowrap;min-height:34px}
+ .race-speed .control-row .btn{min-width:31px}
+ .race-speed #race-end-action{min-width:75px}
+ .race-columns{grid-template-columns:minmax(185px,.73fr) minmax(305px,1.45fr) minmax(265px,1fr)}
+ .race-columns .panel-head{padding:9px 12px}
+ .race-driver-console{grid-column:auto}
+ .race-driver-body{display:block;padding:11px 12px}
+ .race-driver-body .race-separator{display:block;margin:8px 0}
+ .race-driver-body .race-section-label{margin-bottom:5px}
+ .race-table-scroll{max-height:calc(100vh - 180px)}
+ .race-table tbody td{height:22px;min-height:22px;padding:3px 7px}
+ .race-table thead th{padding:6px 7px}
+ .race-table .race-tyre{width:19px;height:19px;font-size:10px}
+ .race-map-viewport{max-height:calc(100vh - 320px);min-height:220px}
+ .race-telemetry-grid{gap:5px;margin:8px 0}
+ .race-telemetry-grid>div{padding:5px 8px}
+ .race-telemetry-grid b{font-size:17px}
+ .race-meter{margin:6px 0}
+ .driver-identity .player-position{font-size:37px}
+ .race-radio-list{max-height:66px;margin-top:6px}
+ .race-controls .btn,.race-pit-buttons .btn{min-height:30px;padding:5px 4px}
+ .race-auto-line{margin-top:5px}
+ .race-map-footer{padding:7px 10px}
+ .sector-times{padding:0 10px 8px;gap:5px}
+ .sector-times>div{padding:5px 6px}
+ .race-map-note{padding-bottom:7px}
+}
