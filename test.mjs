@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import * as E from './engine.js';
+import {CIRCUITS,POINTS} from './data.js';
+const s=E.createCareer('mcl','QA',123456);
+assert(E.validateSave(s));assert.equal(s.teams.length,11);assert.equal(s.teams.flatMap(t=>t.seats).length,22);
+assert.equal(E.train(s,'qualifying'),null);assert.equal(typeof E.train(s,'balanced'),'string');
+assert.equal(E.startProject(s,'aero'),null);assert.equal(typeof E.startProject(s,'aero'),'string');
+assert(E.qualify(s));assert.equal(s.qualifying.q1.length,22);assert.equal(s.qualifying.q2.length,16);assert.equal(s.qualifying.q3.length,10);
+assert.equal(new Set(s.qualifying.grid.map(x=>x.id)).size,22);
+assert(E.startRace(s));const id=E.roster(s)[0].id;assert(E.setRaceOrder(s,id,'attack'));assert(E.pitRequest(s,id,'H'));E.stepRace(s);
+assert.equal(s.race.cars.find(x=>x.id===id).tyre,'H');assert.equal(s.race.cars.find(x=>x.id===id).pits,1);
+const checkpoint=E.clone(s);assert(E.validateSave(checkpoint));E.skipRace(s);E.skipRace(checkpoint);assert.deepEqual(s.race,checkpoint.race);
+assert.equal(s.race.cars.length,22);assert.equal(s.race.lap,CIRCUITS[0].laps);
+assert(E.settleRace(s));assert(!E.settleRace(s));assert.equal(s.round,1);
+assert.equal(s.drivers.reduce((n,d)=>n+d.points,0),s.teams.reduce((n,t)=>n+t.points,0));
+for(let i=1;i<CIRCUITS.length;i++){assert(E.skipRace(s));assert(E.settleRace(s));}
+assert.equal(s.round,24);assert.equal(s.results.length,24);assert.equal(s.projects.length,0);assert(E.team(s).aero>=96);
+assert.equal(s.teams.reduce((n,t)=>n+t.points,0),s.results.reduce((n,r)=>n+r.entries.reduce((m,x)=>m+x.pts,0),0));
+console.log('2026 standings:',E.championship(s).map(t=>t.code+':'+t.points).join(' '));
+assert(E.advanceSeason(s));assert.equal(s.year,2027);assert.equal(s.round,0);assert.equal(s.honors.length,1);assert(E.teams===undefined);
+assert.equal(E.signDriver(s,'TSU',E.roster(s)[0].id),null);
+assert.equal(E.roster(s)[0].id,'TSU');assert(E.validateSave(s));
+const c=E.createCareer('cad','Test',42,{name:'Test Racing',code:'TST',color:'#123456'});assert.equal(E.team(c).name,'Test Racing');
+assert(E.skipRace(c));assert(E.settleRace(c));assert(E.validateSave(c));
+console.log('PASS: grid, qualifying, pitwall, saved race determinism, 24-round season, scoring, budget, R&D, transfer, custom team.');
