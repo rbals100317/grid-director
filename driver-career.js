@@ -8,6 +8,7 @@ export const TRAITS={
   fighter:{name:'레이스 크래프트',pace:86,qual:84,cons:84,tyre:84,racecraft:91,potential:98}
 };
 export const ACTIVITIES={
+  balanced:{label:'종합 훈련',desc:'전체 주행 능력의 균형 잡힌 성장',stats:['pace','qual','cons','tyre','racecraft'],effort:8},
   simulator:{label:'시뮬레이터',desc:'퀄리파잉과 순수 페이스, 차량 적응',stats:['pace','qual'],effort:8},
   racecraft:{label:'레이스 훈련',desc:'추월·방어 능력과 일관성',stats:['racecraft','cons'],effort:9},
   tyres:{label:'롱런 훈련',desc:'타이어 관리와 일관성',stats:['tyre','cons'],effort:8},
@@ -15,6 +16,8 @@ export const ACTIVITIES={
   recovery:{label:'휴식 & 회복',desc:'피로 감소, 정신적 자신감 회복',effort:-25},
   media:{label:'미디어 데이',desc:'팬덤, 인지도와 스폰서 매력 상승',effort:2}
 };
+export const TRAINING_FOCUSES=['balanced','simulator','racecraft','tyres','fitness'];
+export const DEFAULT_TRAINING={training:65,focus:'balanced',auto:true};
 export const pc=s=>E.driver(s,PC_ID);
 export const teammate=s=>E.roster(s).find(d=>d.id!==PC_ID);
 export const playerCar=s=>s.race?.cars.find(c=>c.id===PC_ID);
@@ -34,17 +37,42 @@ export function createDriverCareer(opts={},seed=Date.now()){
 }
 function log(s,title,body,tag='CAREER'){E.addNews(s,title,body,tag);s.pc.careerLog.unshift({year:s.year,round:s.round,title,body,tag});if(s.pc.careerLog.length>100)s.pc.careerLog.length=100;}
 function money(s,amount){s.pc.cash=E.round(s.pc.cash+amount,3);s.pc.earnings=E.round(s.pc.earnings+Math.max(0,amount),3);}
-export function trainDriver(s,activity){
+export function trainingPlan(s){const p=s.pc.trainingPlan||DEFAULT_TRAINING;return {training:E.clamp(Math.round(Number(p.training)||0),0,100),focus:TRAINING_FOCUSES.includes(p.focus)?p.focus:'balanced',auto:p.auto!==false};}
+export function setTrainingPlan(s,patch={}){
+  if(s.race||s.qualifying||s.round>=24)return '현재 훈련 계획을 변경할 수 없습니다.';
+  const plan={...trainingPlan(s),...patch};
+  if(!Number.isFinite(Number(plan.training)))return '훈련 비율은 0~100% 사이여야 합니다.';
+  if(!TRAINING_FOCUSES.includes(plan.focus))return '올바르지 않은 훈련 분야입니다.';
+  s.pc.trainingPlan={training:E.clamp(Math.round(Number(plan.training)),0,100),focus:plan.focus,auto:!!plan.auto};return null;
+}
+export function previewTraining(s,plan=trainingPlan(s)){
+  const d=pc(s),t=E.team(s),p=s.pc,a=ACTIVITIES[plan.focus]||ACTIVITIES.balanced,ratio=E.clamp(Number(plan.training)||0,0,100)/100,rest=1-ratio;
+  const fatigueChange=E.round(a.effort*ratio*(1-(p.fitness-70)*.009)+10*Math.max(0,(ratio-.8)/.2)**2-25*rest,1);
+  const futureFatigue=E.clamp(d.fatigue+fatigueChange,0,100);
+  const gains={};
+  for(const k of a.stats||[]){
+    const split=plan.focus==='balanced'?.53:1;
+    const raw=Math.max(.12,(d.potential-E.ovr(d))*.045)*(t.facility/80)*(1-E.clamp(d.fatigue+Math.max(0,fatigueChange)*.5,0,100)*.006)*ratio*1.35*split;
+    gains[k]=E.round(Math.max(0,Math.min(99-d[k],raw)),2);
+  }
+  return {training:Math.round(ratio*100),rest:Math.round(rest*100),fatigueChange,futureFatigue,gains,experience:E.round(4*ratio,2),confidence:rest*4,fitness:rest*.6+(plan.focus==='fitness'?ratio*2.7:0)};
+}
+export function applyTrainingPlan(s,plan=trainingPlan(s)){
   if(s.race||s.qualifying||s.round>=24)return '지금은 훈련할 수 없습니다.';
   if(s.pc.lastTraining===s.year+':'+s.round)return '이번 라운드 훈련은 이미 완료했습니다.';
-  const a=ACTIVITIES[activity];if(!a)return '올바르지 않은 훈련입니다.';
-  const d=pc(s),t=E.team(s),p=s.pc;let details='';
-  if(a.stats){for(const k of a.stats){const gain=E.round(Math.max(.12,(d.potential-E.ovr(d))*.045)*(t.facility/80)*(1-d.fatigue*.004),2);d[k]=E.clamp(d[k]+gain,65,99);details+=k+' +'+gain.toFixed(2)+' · ';}p.experience+=3;if(activity==='fitness')p.fitness=E.clamp(p.fitness+2,0,100);}
-  if(activity==='recovery'){d.morale=E.clamp(d.morale+5,0,100);p.confidence=E.clamp(p.confidence+4,0,100);p.fitness=E.clamp(p.fitness+1,0,100);}
-  if(activity==='media'){p.fanbase+=150+Math.floor(p.reputation*5);p.reputation=E.clamp(p.reputation+1,0,100);p.relationship=E.clamp(p.relationship+1,0,100);}
-  d.fatigue=E.clamp(d.fatigue+a.effort*(1-(p.fitness-70)*.009),0,100);p.lastTraining=s.year+':'+s.round;
-  p.trainingLog.unshift({year:s.year,round:s.round,activity,details:details||a.desc});if(p.trainingLog.length>50)p.trainingLog.length=50;
-  log(s,a.label+' 완료',details||a.desc,'TRAINING');return null;
+  const d=pc(s),p=s.pc,v=previewTraining(s,plan),labels={pace:'페이스',qual:'퀄리파잉',cons:'일관성',tyre:'타이어',racecraft:'레이스 기술'};
+  for(const [k,g] of Object.entries(v.gains))d[k]=E.clamp(d[k]+g,65,99);
+  p.experience+=v.experience;p.fitness=E.clamp(p.fitness+v.fitness,0,100);p.confidence=E.clamp(p.confidence+v.confidence,0,100);d.morale=E.clamp(d.morale+v.rest*.05,0,100);d.fatigue=v.futureFatigue;
+  p.lastTraining=s.year+':'+s.round;const gains=Object.entries(v.gains).filter(([,g])=>g>0).map(([k,g])=>labels[k]+' +'+g.toFixed(2)).join(' · ');
+  const details='훈련 '+v.training+'% · 휴식 '+v.rest+'% · 피로 '+(v.fatigueChange>=0?'+':'')+v.fatigueChange.toFixed(1)+(gains?' · '+gains:'');
+  p.trainingLog.unshift({year:s.year,round:s.round,activity:plan.focus,training:v.training,rest:v.rest,details});if(p.trainingLog.length>50)p.trainingLog.length=50;
+  log(s,'주간 훈련 계획 완료',details,'TRAINING');return null;
+}
+// Older action callers and saves remain compatible with the new ratio system.
+export function trainDriver(s,activity){
+  if(activity==='recovery')return applyTrainingPlan(s,{training:0,focus:'balanced'});
+  if(!TRAINING_FOCUSES.includes(activity))return '올바르지 않은 훈련입니다.';
+  return applyTrainingPlan(s,{training:100,focus:activity});
 }
 function teamPrepare(s){
   if(s.pc.preparedKey===s.year+':'+s.round)return;s.pc.preparedKey=s.year+':'+s.round;
@@ -59,6 +87,7 @@ function teamPrepare(s){
 }
 export function qualifyDriver(s,mode='balanced'){
   if(s.qualifying||s.race||s.round>=24)return false;
+  if(trainingPlan(s).auto&&s.pc.lastTraining!==s.year+':'+s.round)applyTrainingPlan(s);
   teamPrepare(s);const d=pc(s),base=d.qual,pcp=s.pc;pcp.qualMode=mode;
   const buff=mode==='push'?2.8:mode==='safe'?-1.5:0;
   const pressure=mode==='push'&&E.random(s)<Math.max(.06,.22-(d.cons-80)*.007)?-5:0;

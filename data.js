@@ -1,3 +1,4 @@
+import {TRACK_LAYOUTS} from './track-layouts.js';
 // Formula racing career scenario. Teams and opening line-ups reflect the
 // announced 2026 grid; all performance, salaries and outcomes are game data.
 export const TEAMS=[
@@ -38,7 +39,7 @@ export const CIRCUITS=[
  ['라스베이거스','Las Vegas Strip','US','11.21',50,96.9,3,.83,.03],
  ['카타르','Lusail','QA','11.29',57,88.0,2,1.25,.04],
  ['아부다비','Yas Marina','AE','12.06',58,87.6,2,.96,.02]
-].map(([name,track,flag,date,laps,base,overtake,wear,rain,path],i)=>({id:i,name,track,flag,date,laps,base,overtake,wear,rain,path:path||['M56 202 L62 85 L132 61 L172 90 L153 125 L224 119 L253 159 L210 235 L140 223 L115 251 Z','M64 205 L54 102 L117 75 L145 106 L205 65 L246 110 L215 146 L255 184 L224 226 L146 240 L116 206 Z','M57 218 L57 111 Q60 72 105 81 L151 100 L210 58 L253 104 L219 162 L234 205 L156 246 L127 217 Z'][i%3]}));
+].map(([name,track,flag,date,laps,base,overtake,wear,rain],i)=>({id:i,name,track,flag,date,laps,base,overtake,wear,rain,...TRACK_LAYOUTS[i],path:'M'+TRACK_LAYOUTS[i].points.map(p=>p.join(' ')).join(' L')+' Z'}));
 export const TYRES={S:{name:'SOFT',color:'#f15359',delta:-.55,wear:4.7},M:{name:'MEDIUM',color:'#f5ca45',delta:0,wear:3.1},H:{name:'HARD',color:'#e4e6ec',delta:.48,wear:2.1},I:{name:'INTER',color:'#59cc91',delta:2.0,wear:3.6},W:{name:'WET',color:'#69aaff',delta:4.0,wear:3.4}};
 export const POINTS=[25,18,15,12,10,8,6,4,2,1];
 export const PARTS=[['power','파워 유닛','직선 속도와 가속력',8,3],['aero','에어로 패키지','중·고속 코너와 효율',7,3],['handling','섀시 & 서스펜션','저속 코너와 타이어 관리',6,3],['reliability','내구성','고장 및 리타이어 확률',5,4],['crew','피트 크루','피트스톱 소요 시간',4,4]];

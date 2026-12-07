@@ -1,4 +1,5 @@
 import {TEAMS,CIRCUITS,TYRES,POINTS,PARTS,RESERVES} from './data.js';
+import {courseCarRating,splitLap} from './circuit-geometry.js';
 export const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export const round=(n,p=1)=>Number(n.toFixed(p));
 export const clone=x=>JSON.parse(JSON.stringify(x));
@@ -32,7 +33,7 @@ export function improveFacility(s){const t=team(s);if(s.race||s.qualifying)retur
 export function recruitEngineer(s){const t=team(s);if(s.race||s.qualifying)return '레이스 주말 중에는 채용할 수 없습니다.';if(t.engineer>=98)return '최고 수준의 엔지니어링 부서입니다.';if(t.cash<17)return '보유 예산이 부족합니다.';tx(s,-9,'수석 엔지니어 및 기술진 강화','인력');t.engineer=clamp(t.engineer+5,0,99);return null;}
 export function renew(s,id){const d=driver(s,id);if(!d||d.teamId!==s.teamId||s.race||s.qualifying)return '현재 계약 연장이 불가능합니다.';if(d.contract>=s.year+4)return '계약은 최대 4시즌 후까지 연장할 수 있습니다.';const fee=round(d.salary*.25+.8);if(team(s).cash<fee+8)return '예산이 부족합니다.';tx(s,-fee,d.name+' 계약 연장','계약');d.contract=Math.max(s.year,d.contract)+2;d.salary=round(d.salary*1.04);d.morale=clamp(d.morale+5,0,100);return null;}
 export function signDriver(s,newId,oldId){if(s.race||s.qualifying)return '그랑프리 도중에는 드라이버를 교체할 수 없습니다.';const d=driver(s,newId),old=driver(s,oldId),t=team(s);if(!d||d.teamId||!old||old.teamId!==s.teamId)return '영입할 수 없는 드라이버입니다.';const fee=round(2+d.salary*.65+Math.max(0,ovr(d)-80)*.2);if(t.cash<fee+8)return '계약금과 예비비가 부족합니다.';tx(s,-fee,d.name+' 계약금','계약');t.seats[t.seats.indexOf(oldId)]=d.id;old.teamId=null;d.teamId=t.id;d.contract=s.year+2;d.morale=78;delete s.plan[oldId];s.plan[d.id]=defaultPlan();addNews(s,'드라이버 계약 발표',d.name+'이(가) '+t.name+'의 드라이버로 합류합니다.','MARKET');return null;}
-function qualifyingLap(s,d,c,setup,stage){const t=team(s,d.teamId),skill=(d.qual*.58+d.pace*.32+d.cons*.10),car=t.power*(c.overtake===3?.43:.23)+t.aero*.36+t.handling*(c.overtake===3?.21:.41);return round(c.base-6.2+(100-car)*.105+(100-skill)*.065+(d.teamId===s.teamId?(50-setup)*.006:0)+noise(s,.64+(100-d.cons)*.014)+Math.max(0,d.fatigue-25)*.008,3);}
+function qualifyingLap(s,d,c,setup,stage){const t=team(s,d.teamId),skill=(d.qual*.58+d.pace*.32+d.cons*.10),car=courseCarRating(c,t);return round(c.base-6.2+(100-car)*.105+(100-skill)*.065+(d.teamId===s.teamId?(50-setup)*.006:0)+noise(s,.64+(100-d.cons)*.014)+Math.max(0,d.fatigue-25)*.008,3);}
 export function qualify(s){if(s.round>=CIRCUITS.length||s.race||s.qualifying)return false;const c=CIRCUITS[s.round],all=s.teams.flatMap(t=>t.seats).map(id=>driver(s,id));const stage=ds=>ds.map(d=>({id:d.id,time:qualifyingLap(s,d,c,s.setup)})).sort((a,b)=>a.time-b.time);const q1=stage(all),q2=stage(q1.slice(0,16).map(x=>driver(s,x.id))),q3=stage(q2.slice(0,10).map(x=>driver(s,x.id)));const grid=[...q3,...q2.slice(10),...q1.slice(16)];s.qualifying={q1,q2,q3,grid};return true;}
 function tyreChoice(wetness){return wetness>.64?'W':wetness>.2?'I':null;}
 export function startRace(s){if(s.race||s.round>=CIRCUITS.length)return false;if(!s.qualifying)qualify(s);const c=CIRCUITS[s.round],wet=random(s)<c.rain*.46?(.24+random(s)*.42):0;const rs={lap:0,circuit:s.round,weather:wet>0?'습윤':'건조',wetness:wet,weatherTrend:wet>0?.015:0,flag:'GREEN',flagLaps:0,temperature:Math.floor(25+random(s)*16),cars:[],events:[],frames:[],complete:false,bestLap:999,fastest:null,wetRace:wet>.2,weekendForm:Object.fromEntries(s.teams.map(t=>[t.id,noise(s,1.35)]))};
@@ -62,19 +63,19 @@ export function stepRace(s){
  for(let i=0;i<active.length;i++){const car=active[i],d=driver(s,car.id),t=team(s,car.teamId);car.status='TRACK';
   const pace=car.pace==='attack'?-0.46:car.pace==='conserve'?.58:0;
   const wearMode=car.pace==='attack'?1.26:car.pace==='conserve'?.73:1;
-  const attr=t.power*(c.overtake===3?.44:.25)+t.aero*.34+t.handling*(c.overtake===3?.22:.41),skill=(d.pace*.4+d.cons*.22+d.racecraft*.23+d.tyre*.15);
+  const attr=courseCarRating(c,t),skill=(d.pace*.4+d.cons*.22+d.racecraft*.23+d.tyre*.15);
   let lap=c.base+(100-attr)*.098+(100-skill)*.068+(r.weekendForm?.[car.teamId]||0)+tyreLoss(car,r.wetness)+pace-(d.form||0)*.05+Math.max(0,d.fatigue-20)*.012+noise(s,.75+(100-d.cons)*.022)+(car.teamId===s.teamId?(50-s.setup)*.007:0);
   if(i>0&&prev.get(car.id)-prev.get(active[i-1].id)<1.6){lap+=.25+(3-c.overtake)*.075-(c.overtake>1&&car.battery>22?.38:0);}
   if(car.pace==='attack'){car.battery=clamp(car.battery-6,0,100);if(car.battery<12)lap+=.25;}else car.battery=clamp(car.battery+(car.pace==='conserve'?6:2),0,100);
   if(r.flag!=='GREEN')lap=c.base*(r.flag==='SC'?1.31:1.16)+(i*.022)+noise(s,.17);
-  const pit=pitDecision(s,car,r,c);
-  if(pit){const loss=(r.flag==='SC'?11:r.flag==='VSC'?14:20)+(100-t.crew)*.045+random(s)*.9;lap+=loss;car.tyre=pit;car.life=100;car.age=0;car.pits++;car.compounds=[...new Set([...car.compounds,pit])];car.status='PIT';raceEvent(r,d.name+' · '+TYRES[pit].name+' 타이어 피트인 ('+round(loss,1)+'초)','PIT');}
+  const pit=pitDecision(s,car,r,c);let pitLoss=0;
+  if(pit){const loss=(c.pitLoss||20)*(r.flag==='SC'?.55:r.flag==='VSC'?.70:1)+(100-t.crew)*.045+random(s)*.9;pitLoss=loss;lap+=loss;car.tyre=pit;car.life=100;car.age=0;car.pits++;car.compounds=[...new Set([...car.compounds,pit])];car.status='PIT';raceEvent(r,d.name+' · '+TYRES[pit].name+' 타이어 피트인 ('+round(loss,1)+'초)','PIT');}
   else{car.life=clamp(car.life-TYRES[car.tyre].wear*c.wear*wearMode*(1.15-(d.tyre-70)*.011)*(r.flag!=='GREEN'?.47:1)*(r.wetness<.10&&['I','W'].includes(car.tyre)?1.8:1)*(1-(t.handling-80)*.006),0,100);car.age++;}
   const failure=(100-t.reliability)*.000067+(100-d.cons)*.000037+(r.wetness*.00035)+(car.life<6?.0035:0)+(car.pace==='attack'?.00023:0);
   if(random(s)<failure&&r.lap>1){car.retired=true;car.status='DNF';car.reason=random(s)<.58?'기계적 문제':'레이스 사고';car.lap=r.lap-1;raceEvent(r,d.name+' · 리타이어 ('+car.reason+')','DNF');incident=true;continue;}
   if(random(s)<(100-d.cons)*.0007+r.wetness*.003&&r.flag==='GREEN'){lap+=2+random(s)*4;raceEvent(r,d.name+' · 주행 실수, 시간 손실','YELLOW');}
-  car.last=round(lap,3);car.elapsed+=lap;car.lap=r.lap;
-  if(!pit&&r.flag==='GREEN'){car.best=Math.min(car.best,car.last);if(car.best<r.bestLap){r.bestLap=car.best;r.fastest=car.id;}}
+  car.last=round(lap,3);car.elapsed+=lap;car.lap=r.lap;car.lastSectors=splitLap(c,car.last,pitLoss);
+  if(!pit&&r.flag==='GREEN'){car.best=Math.min(car.best,car.last);car.bestSectors=(car.bestSectors||[999,999,999]).map((v,i)=>Math.min(v,car.lastSectors[i]));r.sectorBests=(r.sectorBests||[999,999,999]).map((v,i)=>Math.min(v,car.lastSectors[i]));if(car.best<r.bestLap){r.bestLap=car.best;r.fastest=car.id;}}
  }
  if(incident&&r.flag==='GREEN'&&random(s)<.6){r.flag=random(s)<.58?'SC':'VSC';r.flagLaps=r.flag==='SC'?2+Math.floor(random(s)*3):2;raceEvent(r,r.flag==='SC'?'세이프티 카 투입':'가상 세이프티 카 발령',r.flag);}
  const live=r.cars.filter(x=>!x.retired).sort((a,b)=>a.elapsed-b.elapsed);

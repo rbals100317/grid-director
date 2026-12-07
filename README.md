@@ -4,6 +4,12 @@ F1 드라이버 개인 커리어 시뮬레이터입니다. 2026년 개막 발표
 
 [게임 플레이 (GitHub Pages)](https://rbals100317.github.io/grid-director/)
 
+## V3 — 훈련 비율 & Circuit Control
+
+- 주간 훈련/휴식 시간을 총 100%로 지정하고 훈련 분야를 선택합니다. 기본 65%/35%, 자동 훈련, 효과 미리보기, 피로에 따른 성장 효율, 기존 저장 호환.
+- 24개 서킷의 지도는 MIT 라이선스 [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits)의 중심선/길이 데이터를 투영했습니다. 정확한 팀 전략 데이터가 아닌 게임용 차량 가중치, 피트 손실 및 세 섹터 시간 시뮬레이션을 적용했습니다. 라이선스: `LICENSE-CIRCUITS.md`.
+- 레이스 화면을 순위표 · 라이브 서킷 · 플레이어 조작으로 구성하며, 지도 마커는 프레임 단위 보간으로 이동합니다. 랩마다 전체 UI를 다시 생성하지 않습니다.
+
 ## 드라이버 커리어
 
 - 개인 드라이버 생성: 이름, 국가 코드, 나이, 희망 번호, 주행 특성, 11개 데뷔 팀.
@@ -31,6 +37,6 @@ F1 드라이버 개인 커리어 시뮬레이터입니다. 2026년 개막 발표
 
 ## 검증
 
-`npm test`: Node.js에서 그리드, 퀄리파잉, 피트 전략, 저장 후 동일 RNG 결과, 시즌 정산 및 24라운드 전체 진행을 점검합니다.
+`npm test`: Node.js에서 그리드, 퀄리파잉, 피트 전략, 저장 후 동일 RNG 결과, 시즌 정산 및 24라운드 전체 진행, 훈련 비율과 서킷별 섹터를 점검합니다.
 
 자료: [2026 개막 라인업](https://www.formula1.com/en/latest/article/who-are-the-2026-formula-1-drivers.3mVj9UTWK7Puz2QuScnzuz), [2026 최초 발표 일정](https://corp.formula1.com/formula-1-and-fia-announce-2026-calendar/).

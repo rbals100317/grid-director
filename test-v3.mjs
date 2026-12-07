@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import * as E from './engine.js';
+import * as D from './driver-career.js';
+import {CIRCUITS} from './data.js';
+import {circuitMetrics,courseCarRating,splitLap} from './circuit-geometry.js';
+import {circuitSVG} from './circuit-view.js';
+import {raceConsole} from './race-console.js';
+import {trainingView} from './training-view.js';
+const s=D.createDriverCareer({teamId:'mcl',name:'QA DRIVER'},1729),d=D.pc(s);
+d.fatigue=50;
+assert.equal(D.setTrainingPlan(s,{training:0,focus:'simulator'}),null);
+const fullRest=D.previewTraining(s);assert.equal(fullRest.rest,100);assert(fullRest.futureFatigue<50);assert.equal(Object.values(fullRest.gains).reduce((a,b)=>a+b,0),0);
+assert.equal(D.setTrainingPlan(s,{training:100}),null);
+const fullTrain=D.previewTraining(s);assert.equal(fullTrain.rest,0);assert(fullTrain.futureFatigue>50);assert(Object.values(fullTrain.gains).some(x=>x>0));
+assert.equal(D.setTrainingPlan(s,{training:65,focus:'balanced',auto:true}),null);
+assert.equal(D.trainingPlan(s).training+fullRest.training+35,100);
+const preview=D.previewTraining(s);assert.equal(preview.training+preview.rest,100);
+assert(trainingView(s).includes('training-ratio'));
+assert(D.qualifyDriver(s));assert.equal(s.pc.trainingLog[0].training,65);assert.equal(s.pc.trainingLog[0].rest,35);assert.equal(s.pc.lastTraining,'2026:0');
+assert.equal(typeof D.applyTrainingPlan(s),'string');
+assert(D.startDriverRace(s));assert(D.stepDriverRace(s));const car=D.playerCar(s);assert.equal(car.lastSectors.length,3);assert(Math.abs(car.lastSectors.reduce((a,b)=>a+b,0)-car.last)<.005);
+assert(raceConsole(s).includes('race-console'));assert(raceConsole(s).includes('track-cars'));
+assert.equal(CIRCUITS.length,24);assert.equal(new Set(CIRCUITS.map(c=>c.path)).size,24);
+for(const c of CIRCUITS){assert(c.points.length>70);assert(c.length>3000&&c.length<7100);assert(c.points[0][0]===c.points.at(-1)[0]&&c.points[0][1]===c.points.at(-1)[1]);const m=circuitMetrics(c);assert(m.length>200);assert.equal(m.sectors.length,3);assert(Math.abs(m.shares.reduce((a,b)=>a+b,0)-1)<1e-8);const sp=splitLap(c,91.25,10);assert(Math.abs(sp.reduce((a,b)=>a+b,0)-91.25)<.001);assert(circuitSVG(c,true).includes('track-cars'));}
+const power={power:98,aero:80,handling:80},corner={power:80,aero:90,handling:98};assert(courseCarRating(CIRCUITS[14],power)>courseCarRating(CIRCUITS[14],corner));assert(courseCarRating(CIRCUITS[7],corner)>courseCarRating(CIRCUITS[7],power));
+assert(D.skipDriverRace(s));assert(D.settleDriverRace(s));assert(D.validateDriverSave(s));
+const old=E.clone(s);delete old.pc.trainingPlan;assert(D.validateDriverSave(old));assert.equal(D.trainingPlan(old).training,65);assert(D.qualifyDriver(old));assert.equal(old.pc.trainingLog[0].training,65);
+console.log('PASS: 0–100% training/rest, auto apply once per round, old save compatibility, 24 independent GPS-based maps, circuit strengths and sector timing.');
