@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import * as E from './engine.js';
+import * as D from './driver-career.js';
+import {CIRCUITS} from './data.js';
+const s=D.createDriverCareer({teamId:'cad',name:'Test Driver',number:3,trait:'smooth',nation:'KR',age:19},1234);
+assert(D.validateDriverSave(s));
+assert.equal(E.team(s).seats.length,2);
+assert.equal(s.teams.flatMap(t=>t.seats).length,22);
+assert.equal(new Set(s.teams.flatMap(t=>t.seats)).size,22);
+assert.equal(D.pc(s).name,'Test Driver');assert.notEqual(D.pc(s).num,3);
+const tyre0=D.pc(s).tyre;assert.equal(D.trainDriver(s,'tyres'),null);assert(D.pc(s).tyre>tyre0);
+assert.equal(typeof D.trainDriver(s,'media'),'string');
+assert(D.qualifyDriver(s,'push'));assert.equal(s.qualifying.grid.length,22);assert(s.qualifying.grid.some(x=>x.id===D.PC_ID));assert(s.projects.length>0);
+assert(D.startDriverRace(s,'S',true));assert(D.setPace(s,'attack'));assert(D.radioCall(s,'status'));assert(D.pit(s,'H'));
+assert(D.stepDriverRace(s));assert.equal(D.playerCar(s).tyre,'H');assert.equal(D.playerCar(s).pits,1);
+const saved=E.clone(s);assert(D.validateDriverSave(saved));assert(D.skipDriverRace(s));assert(D.skipDriverRace(saved));assert.deepEqual(saved.race,s.race);assert(D.settleDriverRace(s));assert(!D.settleDriverRace(s));
+assert.equal(s.pc.totalStarts,1);assert.equal(s.pc.raceHistory.length,1);assert(s.pc.cash>0);
+for(let r=1;r<CIRCUITS.length;r++){if(r%4===0)D.trainDriver(s,'recovery');else D.trainDriver(s,'simulator');assert(D.skipDriverRace(s));assert(D.settleDriverRace(s));}
+assert.equal(s.pc.totalStarts,24);assert.equal(s.pc.raceHistory.length,24);assert.equal(s.round,24);assert(s.pc.offers.length);
+const offer=s.pc.offers.find(o=>o.teamId!==s.teamId)||s.pc.offers[0];assert.equal(D.acceptOffer(s,offer.teamId),null);
+assert(D.nextSeason(s));assert.equal(s.teamId,offer.teamId);assert.equal(D.pc(s).teamId,offer.teamId);assert(D.validateDriverSave(s));assert.equal(s.year,2027);assert.equal(s.pc.history.length,1);assert.equal(s.pc.totalStarts,24);
+assert(D.skipDriverRace(s));assert(D.settleDriverRace(s));assert.equal(s.pc.totalStarts,25);
+console.log('PASS: unique player seat/number, training, Q1-Q3, player-only pace/pit/radio, AI team, deterministic save, race settlement, season and transfer.');

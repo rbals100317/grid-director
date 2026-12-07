@@ -1,1 +1,1 @@
-{"name":"grid-director","private":true,"type":"module","scripts":{"test":"node test.mjs"}}
+{"name":"grid-director","private":true,"type":"module","scripts":{"test":"node test.mjs && node test-driver.mjs"}}
